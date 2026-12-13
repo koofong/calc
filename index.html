@@ -74,12 +74,15 @@
     }
 
     .app-shell {
+      position: fixed;
+      inset: 0;
       width: 100%;
-      height: 100dvh;
+      height: 100%;
       display: flex;
       justify-content: center;
       align-items: stretch;
       background: radial-gradient(circle at top, #1f242c 0%, #0d0f12 70%);
+      overflow: hidden;
     }
 
     .calculator {
@@ -90,7 +93,7 @@
       display: flex;
       flex-direction: column;
       padding-top: max(6px, env(safe-area-inset-top));
-      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
       padding-left: 8px;
       padding-right: 8px;
       position: relative;
@@ -149,13 +152,12 @@
       padding: 3px;
       border: 1px solid #30363e;
       box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
-      flex: 1 1 28%;
-      min-height: 128px;
-      max-height: 34%;
+      flex: 1 1 0;
+      min-height: 92px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      margin-bottom: 7px;
+      margin-bottom: 6px;
     }
 
     .lcd-screen {
@@ -368,12 +370,11 @@
 
     /* Keypad Container */
     .keypad {
-      flex: 1;
+      flex: 0 0 auto;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 4px;
-      min-height: 0;
     }
 
     /* Top Control Section with D-Pad */
@@ -730,12 +731,23 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    @media (max-height: 820px) {
+      .num-grid .key-btn { height: 37px; font-size: 19px; }
+      .key-btn { height: 29px; font-size: 12.5px; }
+      .dpad { width: 102px; height: 64px; }
+      .toolbar-row { margin-bottom: 5px; }
+      .tool-btn { height: 28px; }
+    }
+
     @media (max-height: 700px) {
-      .num-grid .key-btn { height: 35px; font-size: 18px; }
-      .key-btn { height: 27px; font-size: 12px; }
-      .dpad { width: 96px; height: 60px; }
-      .lcd-bezel { min-height: 105px; }
+      .num-grid .key-btn { height: 33px; font-size: 17px; }
+      .key-btn { height: 25px; font-size: 11.5px; }
+      .dpad { width: 92px; height: 56px; }
+      .lcd-bezel { min-height: 84px; }
       .sub-labels { font-size: 8.5px; min-height: 10px; }
+      .keypad { gap: 2px; }
+      .fn-grid { row-gap: 2px; }
+      .num-grid { row-gap: 3px; }
     }
   </style>
 </head>
