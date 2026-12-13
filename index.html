@@ -1,0 +1,2547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="科学计算器" />
+  <meta name="theme-color" content="#141619" />
+  <title>科学计算器 · Scientific Calculator</title>
+  <style>
+    :root {
+      --bg-outer: #0d0f12;
+      --chassis-bg: #171a1f;
+      --lcd-bg: #b9c7b1;
+      --lcd-bg-top: #b0bfa8;
+      --lcd-text: #121712;
+      --lcd-muted: #3f4d3d;
+      --lcd-divider: rgba(18, 23, 18, 0.16);
+      --lcd-active-bg: rgba(18, 23, 18, 0.06);
+      --shift-color: #b4e672;
+      --alpha-color: #7cd4f8;
+      --fn-key-bg: #2e333a;
+      --fn-key-border: #555c66;
+      --fn-key-text: #f1f4f8;
+      --num-key-bg: #7e8690;
+      --num-key-border: #a4acb6;
+      --num-key-text: #ffffff;
+      --op-key-bg: #eef1f5;
+      --op-key-border: #ffffff;
+      --op-key-text: #111418;
+      --ac-key-bg: #88929c;
+      --dpad-bg: #3b4048;
+      --dpad-ring: #5a626d;
+      --toolbar-btn-bg: #262b31;
+      --toolbar-btn-border: #48505a;
+    }
+
+    body.theme-light {
+      --lcd-bg: #f2f5f0;
+      --lcd-bg-top: #e7ece4;
+      --lcd-text: #111518;
+      --lcd-muted: #5a6570;
+      --lcd-divider: rgba(0, 0, 0, 0.12);
+      --lcd-active-bg: rgba(0, 0, 0, 0.04);
+    }
+
+    body.theme-dark {
+      --lcd-bg: #121715;
+      --lcd-bg-top: #0d1210;
+      --lcd-text: #e2f5e6;
+      --lcd-muted: #7ea387;
+      --lcd-divider: rgba(226, 245, 230, 0.14);
+      --lcd-active-bg: rgba(226, 245, 230, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: #f0f3f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Helvetica Neue", sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      background: radial-gradient(circle at top, #1f242c 0%, #0d0f12 70%);
+    }
+
+    .calculator {
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      background: var(--chassis-bg);
+      display: flex;
+      flex-direction: column;
+      padding-top: max(6px, env(safe-area-inset-top));
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      padding-left: 8px;
+      padding-right: 8px;
+      position: relative;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Status Bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 6px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #606872;
+      flex-shrink: 0;
+    }
+
+    .status-flags {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .flag {
+      transition: color 0.12s ease, text-shadow 0.12s ease;
+    }
+
+    .flag.active-shift {
+      color: var(--shift-color);
+      text-shadow: 0 0 8px rgba(180, 230, 114, 0.55);
+    }
+
+    .flag.active-alpha {
+      color: var(--alpha-color);
+      text-shadow: 0 0 8px rgba(124, 212, 248, 0.55);
+    }
+
+    .flag.active-mem {
+      color: #ffd166;
+    }
+
+    .status-mode {
+      color: #cfd6df;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* LCD Screen */
+    .lcd-bezel {
+      background: #0d1013;
+      border-radius: 10px;
+      padding: 3px;
+      border: 1px solid #30363e;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+      flex: 1 1 28%;
+      min-height: 128px;
+      max-height: 34%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      margin-bottom: 7px;
+    }
+
+    .lcd-screen {
+      flex: 1;
+      background: linear-gradient(180deg, var(--lcd-bg-top) 0%, var(--lcd-bg) 100%);
+      border-radius: 7px;
+      color: var(--lcd-text);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      padding: 2px 0;
+    }
+
+    .history-list::-webkit-scrollbar {
+      width: 3px;
+    }
+    .history-list::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 3px;
+    }
+
+    .history-item {
+      border-bottom: 1px solid var(--lcd-divider);
+      padding: 4px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .history-item:active {
+      background: var(--lcd-active-bg);
+    }
+
+    .history-expr-row, .history-res-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .history-expr {
+      font-family: "SF Mono", "Menlo", "Consolas", monospace;
+      font-size: 16px;
+      font-weight: 500;
+      word-break: break-all;
+      color: var(--lcd-text);
+    }
+
+    .history-res {
+      font-family: "SF Mono", "Menlo", "Consolas", monospace;
+      font-size: 20px;
+      font-weight: 700;
+      margin-left: auto;
+      color: var(--lcd-text);
+      text-align: right;
+      word-break: break-all;
+    }
+
+    .row-dots {
+      font-size: 14px;
+      line-height: 1;
+      color: var(--lcd-muted);
+      padding: 2px 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .row-dots:hover {
+      background: rgba(0, 0, 0, 0.1);
+    }
+
+    .current-entry {
+      padding: 6px 10px 7px;
+      background: var(--lcd-active-bg);
+      border-top: 1px solid var(--lcd-divider);
+      display: flex;
+      flex-direction: column;
+      min-height: 60px;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .expr-input-line {
+      font-family: "SF Mono", "Menlo", "Consolas", monospace;
+      font-size: 19px;
+      font-weight: 600;
+      min-height: 24px;
+      overflow-x: auto;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      scrollbar-width: none;
+    }
+
+    .expr-input-line::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cursor-caret {
+      display: inline-block;
+      width: 2px;
+      height: 20px;
+      background: var(--lcd-text);
+      margin: 0 1px;
+      animation: blink 1s steps(1) infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .result-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 28px;
+    }
+
+    .result-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--lcd-muted);
+      letter-spacing: 0.3px;
+    }
+
+    .result-value {
+      font-family: "SF Mono", "Menlo", "Consolas", monospace;
+      font-size: 24px;
+      font-weight: 700;
+      text-align: right;
+      margin-left: auto;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .result-value.preview {
+      opacity: 0.65;
+      font-size: 20px;
+    }
+
+    .result-value.error {
+      color: #9e1c1c;
+      font-size: 17px;
+    }
+
+    /* Toolbar Row */
+    .toolbar-row {
+      display: grid;
+      grid-template-columns: 1fr 1.65fr 1fr 1fr 1fr 1fr 1fr;
+      gap: 5px;
+      margin-bottom: 7px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      height: 30px;
+      border-radius: 15px;
+      border: 1.5px solid var(--toolbar-btn-border);
+      background: var(--toolbar-btn-bg);
+      color: #e6ebf2;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 0 4px;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.94);
+      background: #3a414b;
+    }
+
+    .tool-btn.accent-pill {
+      background: #77cae8;
+      border-color: #a8e1f5;
+      color: #0e1a22;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .tool-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Keypad Container */
+    .keypad {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    /* Top Control Section with D-Pad */
+    .top-control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.9fr 1fr 1fr;
+      grid-template-rows: auto auto;
+      column-gap: 5px;
+      row-gap: 4px;
+      align-items: end;
+    }
+
+    .dpad-wrap {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+
+    .dpad {
+      width: 108px;
+      height: 70px;
+      border-radius: 35px;
+      background: linear-gradient(180deg, #4b525c 0%, #343940 100%);
+      border: 1.5px solid #6b737e;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.12), 0 3px 6px rgba(0,0,0,0.45);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      background: transparent;
+      border: none;
+      color: #cfd6df;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      font-size: 10px;
+    }
+
+    .dpad-btn:active {
+      color: #ffffff;
+      transform: scale(0.88);
+    }
+
+    .dpad-up { top: 2px; left: 50%; transform: translateX(-50%); width: 40px; height: 22px; }
+    .dpad-down { bottom: 2px; left: 50%; transform: translateX(-50%); width: 40px; height: 22px; }
+    .dpad-left { left: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 34px; }
+    .dpad-right { right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 34px; }
+
+    .dpad-center {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #23272c;
+      border: 1.5px solid #59616c;
+      cursor: pointer;
+    }
+
+    .dpad-center:active {
+      background: #181b1f;
+      transform: scale(0.92);
+    }
+
+    /* Key Wrapper (Secondary Labels + Button) */
+    .key-cell {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .sub-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 3px 1px;
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.05;
+      min-height: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .lbl-s {
+      color: var(--shift-color);
+    }
+
+    .lbl-a {
+      color: var(--alpha-color);
+      margin-left: auto;
+    }
+
+    .lbl-center {
+      width: 100%;
+      text-align: center;
+    }
+
+    /* Button Styles */
+    .key-btn {
+      width: 100%;
+      border-radius: 15px;
+      border: 1.5px solid var(--fn-key-border);
+      background: linear-gradient(180deg, #3a4048 0%, #262b31 100%);
+      color: var(--fn-key-text);
+      font-size: 13px;
+      font-weight: 600;
+      height: 31px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 2px;
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+      transition: transform 0.06s ease, filter 0.08s ease;
+    }
+
+    .key-btn:active {
+      transform: scale(0.94);
+      filter: brightness(1.2);
+    }
+
+    .key-btn.shift-btn {
+      background: linear-gradient(180deg, #c1ed85 0%, #9fd45c 100%);
+      border-color: #d6f7a8;
+      color: #16210a;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .key-btn.shift-btn.is-active {
+      box-shadow: 0 0 12px rgba(180, 230, 114, 0.85);
+      filter: brightness(1.1);
+    }
+
+    .key-btn.alpha-btn {
+      background: linear-gradient(180deg, #98dcf8 0%, #70c3e8 100%);
+      border-color: #c2ecfd;
+      color: #091d27;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .key-btn.alpha-btn.is-active {
+      box-shadow: 0 0 12px rgba(124, 212, 248, 0.85);
+      filter: brightness(1.1);
+    }
+
+    .fn-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      column-gap: 5px;
+      row-gap: 3px;
+    }
+
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      column-gap: 6px;
+      row-gap: 4px;
+      margin-top: 2px;
+    }
+
+    .num-grid .key-btn {
+      height: 40px;
+      border-radius: 16px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .key-btn.num-key {
+      background: linear-gradient(180deg, #8b949e 0%, #6e7680 100%);
+      border-color: #adb5be;
+      color: #ffffff;
+    }
+
+    .key-btn.del-key {
+      background: linear-gradient(180deg, #8d96a0 0%, #717a84 100%);
+      border-color: #b0b8c1;
+      color: #ffffff;
+      font-size: 17px;
+    }
+
+    .key-btn.op-key {
+      background: linear-gradient(180deg, #ffffff 0%, #dce1e7 100%);
+      border-color: #ffffff;
+      color: #111519;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .key-btn.op-key.text-op {
+      font-size: 17px;
+    }
+
+    .key-btn.num-key.text-num {
+      font-size: 16px;
+    }
+
+    /* Fraction glyph */
+    .frac-glyph {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      gap: 2px;
+    }
+    .frac-box {
+      width: 7px;
+      height: 6px;
+      border-radius: 1px;
+      background: #e9edf2;
+    }
+    .frac-bar {
+      width: 12px;
+      height: 1.5px;
+      background: #e9edf2;
+    }
+
+    /* Modals & Drawers */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 10, 14, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-height: 78%;
+      background: #22272e;
+      border: 1px solid #3c444f;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #343b45;
+      padding-bottom: 8px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f3f6fa;
+    }
+
+    .modal-close {
+      background: #343b45;
+      border: none;
+      color: #e6ebf2;
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .option-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .sheet-btn {
+      background: #2f3640;
+      border: 1px solid #454e5b;
+      color: #eef2f6;
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      text-align: left;
+    }
+
+    .sheet-btn:active {
+      background: #3d4653;
+    }
+
+    .sheet-btn.selected {
+      border-color: #7cd4f8;
+      background: rgba(124, 212, 248, 0.16);
+    }
+
+    .sheet-sub {
+      font-size: 11px;
+      color: #9aa5b4;
+      font-family: "SF Mono", monospace;
+    }
+
+    .toast {
+      position: absolute;
+      top: 42px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(18, 22, 28, 0.92);
+      color: #f0f4f8;
+      border: 1px solid #485260;
+      padding: 6px 14px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-height: 700px) {
+      .num-grid .key-btn { height: 35px; font-size: 18px; }
+      .key-btn { height: 27px; font-size: 12px; }
+      .dpad { width: 96px; height: 60px; }
+      .lcd-bezel { min-height: 105px; }
+      .sub-labels { font-size: 8.5px; min-height: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="calculator" id="calcRoot">
+      <div class="toast" id="toast">已复制</div>
+
+      <!-- Status Bar -->
+      <div class="status-bar">
+        <div class="status-flags">
+          <span class="flag" id="flagShift">S</span>
+          <span class="flag" id="flagAlpha">A</span>
+          <span class="flag" id="flagSto">STO</span>
+          <span class="flag" id="flagRcl">RCL</span>
+          <span class="flag" id="flagMem">M</span>
+        </div>
+        <div class="status-mode">
+          <span id="statusFormat">NORM-11</span>
+          <span id="statusMath">MATH</span>
+          <span id="statusAngle">DEG</span>
+        </div>
+      </div>
+
+      <!-- Multi-Line LCD Display -->
+      <div class="lcd-bezel">
+        <div class="lcd-screen">
+          <div class="history-list" id="historyList"></div>
+          <div class="current-entry" id="currentEntry">
+            <div class="expr-input-line" id="exprDisplay"></div>
+            <div class="result-line">
+              <span class="result-tag" id="resultTag"></span>
+              <div class="result-value" id="resultDisplay">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Utility Toolbar -->
+      <div class="toolbar-row">
+        <button class="tool-btn" id="btnHistoryDrawer" title="历史记录">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <button class="tool-btn accent-pill" id="btnCopyResult" title="复制结果">COPY</button>
+        <button class="tool-btn" id="btnTheme" title="切换屏幕主题">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18 2 2 0 0 0 2-2v-1a2 2 0 0 1 2-2h1a4 4 0 0 0 4-4"/></svg>
+        </button>
+        <button class="tool-btn" id="btnSound" title="按键音开关">
+          <svg id="soundIcon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button class="tool-btn" id="btnFormat" title="显示格式">NRM</button>
+        <button class="tool-btn" id="btnVars" title="变量表">Σ</button>
+        <button class="tool-btn" id="btnAngle" title="角度单位">DEG</button>
+      </div>
+
+      <!-- Keypad -->
+      <div class="keypad">
+        <!-- Top Control + D-Pad -->
+        <div class="top-control-grid">
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn shift-btn" id="keyShift" data-action="shift">SHIFT</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn alpha-btn" id="keyAlpha" data-action="alpha">ALPHA</button>
+          </div>
+
+          <div class="dpad-wrap">
+            <div class="dpad">
+              <button class="dpad-btn dpad-up" data-action="nav-up" aria-label="上一条历史">▲</button>
+              <button class="dpad-btn dpad-down" data-action="nav-down" aria-label="下一条历史">▼</button>
+              <button class="dpad-btn dpad-left" data-action="nav-left" aria-label="光标左移">◀</button>
+              <button class="dpad-btn dpad-right" data-action="nav-right" aria-label="光标右移">▶</button>
+              <button class="dpad-center" data-action="eval" aria-label="计算"></button>
+            </div>
+          </div>
+
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn" data-action="open-mode">MODE</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn" data-action="open-conv">&gt;&gt;</button>
+          </div>
+
+          <!-- Second row flanking D-Pad -->
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn" data-action="open-optn">OPTN</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">SOLVE</span><span class="lbl-a">=</span></div>
+            <button class="key-btn" data-key="calc">CALC</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">d/dx</span><span class="lbl-a">;</span></div>
+            <button class="key-btn" data-key="integral">∫dx</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Σ</span><span class="lbl-a">Π</span></div>
+            <button class="key-btn" data-key="varx">x</button>
+          </div>
+        </div>
+
+        <!-- Scientific Function Keys (3 x 6) -->
+        <div class="fn-grid">
+          <!-- Row 1 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">÷R</span><span class="lbl-a">mod</span></div>
+            <button class="key-btn" data-key="frac">
+              <span class="frac-glyph"><span class="frac-box"></span><span class="frac-bar"></span><span class="frac-box"></span></span>
+            </button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">∛</span><span class="lbl-a">mod</span></div>
+            <button class="key-btn" data-key="sqrt">√□</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">x³</span><span class="lbl-a"></span></div>
+            <button class="key-btn" data-key="sq">x²</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">ⁿ√</span><span class="lbl-a">Cot</span></div>
+            <button class="key-btn" data-key="pow">x^□</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">10ˣ</span><span class="lbl-a">Cot⁻¹</span></div>
+            <button class="key-btn" data-key="log">Log</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">eˣ</span><span class="lbl-a">t</span></div>
+            <button class="key-btn" data-key="ln">Ln</button>
+          </div>
+
+          <!-- Row 2 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Log₂</span><span class="lbl-a">A</span></div>
+            <button class="key-btn" data-key="neg">(−)</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">FACT</span><span class="lbl-a">B</span></div>
+            <button class="key-btn" data-key="dms">° ' "</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">x!</span><span class="lbl-a">C</span></div>
+            <button class="key-btn" data-key="inv">x⁻¹</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Sin⁻¹</span><span class="lbl-a">D</span></div>
+            <button class="key-btn" data-key="sin">Sin</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Cos⁻¹</span><span class="lbl-a">E</span></div>
+            <button class="key-btn" data-key="cos">Cos</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Tan⁻¹</span><span class="lbl-a">F</span></div>
+            <button class="key-btn" data-key="tan">Tan</button>
+          </div>
+
+          <!-- Row 3 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">RCL</span><span class="lbl-a">CLRv</span></div>
+            <button class="key-btn" data-key="sto">STO</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">←ENG</span><span class="lbl-a">Abs</span></div>
+            <button class="key-btn" data-key="eng">ENG</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">|□|</span><span class="lbl-a">X</span></div>
+            <button class="key-btn" data-key="lparen">(</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">,</span><span class="lbl-a">Y</span></div>
+            <button class="key-btn" data-key="rparen">)</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">a b/c</span><span class="lbl-a">Z</span></div>
+            <button class="key-btn" data-key="sd">S⇔D</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">M−</span><span class="lbl-a">M</span></div>
+            <button class="key-btn" data-key="mplus">M+</button>
+          </div>
+        </div>
+
+        <!-- Main Numpad (4 x 5) -->
+        <div class="num-grid">
+          <!-- Row 1 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">CONST</span></div>
+            <button class="key-btn num-key" data-key="7">7</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">CONV</span><span class="lbl-a">SI</span></div>
+            <button class="key-btn num-key" data-key="8">8</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Round</span><span class="lbl-a">∞</span></div>
+            <button class="key-btn num-key" data-key="9">9</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"></div>
+            <button class="key-btn del-key" data-action="backspace" aria-label="删除">⌫</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">CLR All</span></div>
+            <button class="key-btn del-key" data-key="ac">AC</button>
+          </div>
+
+          <!-- Row 2 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">Floor</span></div>
+            <button class="key-btn num-key" data-key="4">4</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">Ceil</span></div>
+            <button class="key-btn num-key" data-key="5">5</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">FUNC</span></div>
+            <button class="key-btn num-key" data-key="6">6</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">nPr</span><span class="lbl-a">GCD</span></div>
+            <button class="key-btn op-key" data-key="mul">×</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">nCr</span><span class="lbl-a">LCM</span></div>
+            <button class="key-btn op-key" data-key="div">÷</button>
+          </div>
+
+          <!-- Row 3 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">sinh</span></div>
+            <button class="key-btn num-key" data-key="1">1</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">cosh</span></div>
+            <button class="key-btn num-key" data-key="2">2</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">tanh</span></div>
+            <button class="key-btn num-key" data-key="3">3</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Pol</span><span class="lbl-a">Ceil</span></div>
+            <button class="key-btn op-key" data-key="add">+</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Rec</span><span class="lbl-a">Floor</span></div>
+            <button class="key-btn op-key" data-key="sub">−</button>
+          </div>
+
+          <!-- Row 4 -->
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Copy</span><span class="lbl-a">Paste</span></div>
+            <button class="key-btn num-key" data-key="0">0</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">Ran#</span><span class="lbl-a">RanInt</span></div>
+            <button class="key-btn num-key" data-key="dot">.</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">π</span><span class="lbl-a">e</span></div>
+            <button class="key-btn num-key text-num" data-key="exp">Exp</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s">%</span><span class="lbl-a">PreAns</span></div>
+            <button class="key-btn op-key text-op" data-key="ans">Ans</button>
+          </div>
+          <div class="key-cell">
+            <div class="sub-labels"><span class="lbl-s lbl-center">History</span></div>
+            <button class="key-btn op-key" data-key="eq">=</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reusable Bottom Sheet Modal -->
+      <div class="modal-backdrop" id="modalBackdrop">
+        <div class="modal-sheet">
+          <div class="modal-header">
+            <span class="modal-title" id="modalTitle">选项</span>
+            <button class="modal-close" id="modalClose">关闭</button>
+          </div>
+          <div class="modal-body" id="modalBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'ios_sci_calc_v1';
+
+      const state = {
+        expr: '',
+        cursor: 0,
+        lastResult: 0,
+        preAns: 0,
+        justEvaluated: false,
+        shift: false,
+        alpha: false,
+        stoMode: false,
+        rclMode: false,
+        angleUnit: 'DEG',     // DEG | RAD | GRAD
+        displayFormat: 'NORM', // NORM | FIX | SCI
+        fixDigits: 4,
+        theme: 'classic',      // classic | light | dark
+        sound: false,
+        resultDisplayMode: 'DEC', // DEC | FRAC | MIXED | DMS | ENG | FACT
+        engShift: 0,
+        history: [],
+        historyNavIdx: -1,
+        vars: { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, X: 0, Y: 0, Z: 0, M: 0 }
+      };
+
+      // DOM elements
+      const elHistoryList = document.getElementById('historyList');
+      const elExprDisplay = document.getElementById('exprDisplay');
+      const elResultDisplay = document.getElementById('resultDisplay');
+      const elResultTag = document.getElementById('resultTag');
+      const elFlagShift = document.getElementById('flagShift');
+      const elFlagAlpha = document.getElementById('flagAlpha');
+      const elFlagSto = document.getElementById('flagSto');
+      const elFlagRcl = document.getElementById('flagRcl');
+      const elFlagMem = document.getElementById('flagMem');
+      const elStatusFormat = document.getElementById('statusFormat');
+      const elStatusAngle = document.getElementById('statusAngle');
+      const elBtnAngle = document.getElementById('btnAngle');
+      const elBtnFormat = document.getElementById('btnFormat');
+      const elKeyShift = document.getElementById('keyShift');
+      const elKeyAlpha = document.getElementById('keyAlpha');
+      const elToast = document.getElementById('toast');
+      const elModalBackdrop = document.getElementById('modalBackdrop');
+      const elModalTitle = document.getElementById('modalTitle');
+      const elModalBody = document.getElementById('modalBody');
+      const elSoundIcon = document.getElementById('soundIcon');
+
+      // Audio click synthesizer
+      let audioCtx = null;
+      function playClick() {
+        if (!state.sound) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(680, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.025);
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.025);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.026);
+        } catch (_) {}
+      }
+
+      // Storage persistence
+      function saveState() {
+        try {
+          const payload = {
+            history: state.history.slice(-60),
+            vars: state.vars,
+            angleUnit: state.angleUnit,
+            displayFormat: state.displayFormat,
+            fixDigits: state.fixDigits,
+            theme: state.theme,
+            sound: state.sound,
+            lastResult: state.lastResult,
+            preAns: state.preAns
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (Array.isArray(saved.history)) state.history = saved.history;
+          if (saved.vars && typeof saved.vars === 'object') Object.assign(state.vars, saved.vars);
+          if (['DEG', 'RAD', 'GRAD'].includes(saved.angleUnit)) state.angleUnit = saved.angleUnit;
+          if (['NORM', 'FIX', 'SCI'].includes(saved.displayFormat)) state.displayFormat = saved.displayFormat;
+          if (typeof saved.fixDigits === 'number') state.fixDigits = saved.fixDigits;
+          if (['classic', 'light', 'dark'].includes(saved.theme)) state.theme = saved.theme;
+          if (typeof saved.sound === 'boolean') state.sound = saved.sound;
+          if (typeof saved.lastResult === 'number' && Number.isFinite(saved.lastResult)) state.lastResult = saved.lastResult;
+          if (typeof saved.preAns === 'number' && Number.isFinite(saved.preAns)) state.preAns = saved.preAns;
+        } catch (_) {}
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => elToast.classList.remove('show'), 1500);
+      }
+
+      // Copy helper with fallback
+      function copyText(text) {
+        const str = String(text);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(str).then(() => {
+            showToast('已复制: ' + str);
+          }).catch(() => fallbackCopy(str));
+        } else {
+          fallbackCopy(str);
+        }
+      }
+
+      function fallbackCopy(str) {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已复制: ' + str);
+        } catch (_) {
+          showToast('复制失败');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Math Helpers
+      function toRad(v) {
+        if (state.angleUnit === 'DEG') return v * Math.PI / 180;
+        if (state.angleUnit === 'GRAD') return v * Math.PI / 200;
+        return v;
+      }
+
+      function fromRad(v) {
+        if (state.angleUnit === 'DEG') return v * 180 / Math.PI;
+        if (state.angleUnit === 'GRAD') return v * 200 / Math.PI;
+        return v;
+      }
+
+      function cleanFloat(n) {
+        if (!Number.isFinite(n)) return n;
+        if (Math.abs(n) < 1e-14) return 0;
+        return Number(n.toPrecision(12));
+      }
+
+      function factorial(n) {
+        if (n < 0 || !Number.isFinite(n)) throw new Error('Math Error');
+        if (Math.floor(n) !== n) return gamma(n + 1);
+        if (n > 170) throw new Error('Overflow');
+        let r = 1;
+        for (let i = 2; i <= n; i++) r *= i;
+        return r;
+      }
+
+      // Lanczos approximation for Gamma function
+      function gamma(z) {
+        const g = 7;
+        const p = [
+          0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+          771.32342877765313, -176.61502916214059, 12.507343278686905,
+          -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+        ];
+        if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z));
+        z -= 1;
+        let x = p[0];
+        for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
+        const t = z + g + 0.5;
+        return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+      }
+
+      function gcd(a, b) {
+        a = Math.abs(Math.round(a));
+        b = Math.abs(Math.round(b));
+        while (b) { const t = b; b = a % b; a = t; }
+        return a;
+      }
+
+      function lcm(a, b) {
+        a = Math.abs(Math.round(a));
+        b = Math.abs(Math.round(b));
+        if (a === 0 || b === 0) return 0;
+        return (a / gcd(a, b)) * b;
+      }
+
+      function nPr(n, r) {
+        if (n < 0 || r < 0 || r > n || Math.floor(n) !== n || Math.floor(r) !== r) throw new Error('Math Error');
+        let res = 1;
+        for (let i = 0; i < r; i++) res *= (n - i);
+        return res;
+      }
+
+      function nCr(n, r) {
+        if (n < 0 || r < 0 || r > n || Math.floor(n) !== n || Math.floor(r) !== r) throw new Error('Math Error');
+        if (r > n - r) r = n - r;
+        let res = 1;
+        for (let i = 1; i <= r; i++) res = res * (n - r + i) / i;
+        return Math.round(res);
+      }
+
+      function primeFactorize(num) {
+        const n = Math.round(num);
+        if (!Number.isFinite(num) || Math.abs(num - n) > 1e-9 || Math.abs(n) < 2 || Math.abs(n) > 1e12) {
+          return null;
+        }
+        let val = Math.abs(n);
+        const factors = [];
+        let d = 2;
+        while (d * d <= val) {
+          let count = 0;
+          while (val % d === 0) {
+            val /= d;
+            count++;
+          }
+          if (count > 0) factors.push(count > 1 ? `${d}^${count}` : `${d}`);
+          d = d === 2 ? 3 : d + 2;
+        }
+        if (val > 1) factors.push(`${val}`);
+        return (n < 0 ? '−' : '') + factors.join('×');
+      }
+
+      function toFraction(x, maxDen = 10000) {
+        if (!Number.isFinite(x)) return null;
+        const sign = x < 0 ? -1 : 1;
+        x = Math.abs(x);
+        if (Math.abs(x - Math.round(x)) < 1e-11) {
+          return { n: sign * Math.round(x), d: 1 };
+        }
+        let h1 = 1, h2 = 0, k1 = 0, k2 = 1, b = x;
+        for (let i = 0; i < 20; i++) {
+          const a = Math.floor(b);
+          const h = a * h1 + h2;
+          const k = a * k1 + k2;
+          if (k > maxDen) break;
+          h2 = h1; h1 = h;
+          k2 = k1; k1 = k;
+          if (Math.abs(x - h1 / k1) < 1e-10) break;
+          const rem = b - a;
+          if (rem < 1e-12) break;
+          b = 1 / rem;
+        }
+        if (Math.abs(x - h1 / k1) > 1e-7) return null;
+        return { n: sign * h1, d: k1 };
+      }
+
+      function formatDMS(val) {
+        const sign = val < 0 ? '−' : '';
+        const abs = Math.abs(val);
+        const d = Math.floor(abs);
+        const mFloat = (abs - d) * 60;
+        const m = Math.floor(mFloat);
+        const s = cleanFloat((mFloat - m) * 60);
+        return `${sign}${d}°${m}'${s}"`;
+      }
+
+      function formatENG(val, shiftStep = 0) {
+        if (val === 0) return '0';
+        const sign = val < 0 ? '−' : '';
+        const abs = Math.abs(val);
+        let exp = Math.floor(Math.log10(abs) / 3) * 3 + shiftStep * 3;
+        const mantissa = cleanFloat(abs / Math.pow(10, exp));
+        return `${sign}${mantissa}×10^${exp}`;
+      }
+
+      function formatNumber(val) {
+        if (!Number.isFinite(val)) return String(val);
+        const cleaned = cleanFloat(val);
+        if (state.resultDisplayMode === 'FRAC') {
+          const f = toFraction(cleaned);
+          if (f && f.d !== 1) return `${f.n}/${f.d}`;
+        }
+        if (state.resultDisplayMode === 'MIXED') {
+          const f = toFraction(cleaned);
+          if (f && f.d !== 1) {
+            const sign = f.n < 0 ? '−' : '';
+            const an = Math.abs(f.n);
+            const whole = Math.floor(an / f.d);
+            const rem = an % f.d;
+            return whole > 0 ? `${sign}${whole} ${rem}/${f.d}` : `${sign}${rem}/${f.d}`;
+          }
+        }
+        if (state.resultDisplayMode === 'DMS') return formatDMS(cleaned);
+        if (state.resultDisplayMode === 'ENG') return formatENG(cleaned, state.engShift);
+        if (state.resultDisplayMode === 'FACT') {
+          const pf = primeFactorize(cleaned);
+          if (pf) return pf;
+        }
+
+        if (state.displayFormat === 'FIX') {
+          return cleaned.toFixed(state.fixDigits);
+        }
+        if (state.displayFormat === 'SCI') {
+          return cleaned.toExponential(6).replace('e+', '×10^').replace('e', '×10^');
+        }
+        if (cleaned !== 0 && (Math.abs(cleaned) >= 1e11 || Math.abs(cleaned) < 1e-9)) {
+          return cleaned.toExponential(8).replace(/\.?0+e/, 'e').replace('e+', '×10^').replace('e', '×10^');
+        }
+        return String(cleaned);
+      }
+
+      // Expression Evaluator (Tokenizer + Recursive Descent Parser)
+      function tokenize(raw) {
+        const tokens = [];
+        let i = 0;
+        const s = raw.replace(/\s+/g, '');
+        while (i < s.length) {
+          const ch = s[i];
+          if ((ch >= '0' && ch <= '9') || ch === '.') {
+            let numStr = '';
+            while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) {
+              numStr += s[i++];
+            }
+            if (i < s.length && (s[i] === 'E')) {
+              numStr += 'e';
+              i++;
+              if (i < s.length && (s[i] === '+' || s[i] === '-' || s[i] === '−')) {
+                numStr += (s[i] === '−' ? '-' : s[i]);
+                i++;
+              }
+              while (i < s.length && s[i] >= '0' && s[i] <= '9') {
+                numStr += s[i++];
+              }
+            }
+            const val = Number(numStr);
+            if (Number.isNaN(val)) throw new Error('Syntax Error');
+            tokens.push({ type: 'NUM', value: val });
+            continue;
+          }
+          if (ch === 'π') {
+            tokens.push({ type: 'NUM', value: Math.PI });
+            i++;
+            continue;
+          }
+          if (ch === '∞') {
+            tokens.push({ type: 'NUM', value: Infinity });
+            i++;
+            continue;
+          }
+          if (ch === '√') {
+            tokens.push({ type: 'FUNC', value: 'sqrt' });
+            i++;
+            continue;
+          }
+          if (ch === '∛') {
+            tokens.push({ type: 'FUNC', value: 'cbrt' });
+            i++;
+            continue;
+          }
+          if (/[a-zA-Z]/.test(ch)) {
+            let word = '';
+            while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])) {
+              word += s[i++];
+            }
+            const lower = word.toLowerCase();
+            if (word === 'Ans') tokens.push({ type: 'NUM', value: state.lastResult });
+            else if (word === 'PreAns') tokens.push({ type: 'NUM', value: state.preAns });
+            else if (word === 'e') tokens.push({ type: 'NUM', value: Math.E });
+            else if (lower === 'mod') tokens.push({ type: 'OP', value: 'mod' });
+            else if (lower === 'p' || word === 'P') tokens.push({ type: 'OP', value: 'P' });
+            else if (lower === 'c' && tokens.length && (tokens[tokens.length - 1].type === 'NUM' || tokens[tokens.length - 1].type === 'RPAREN')) {
+              tokens.push({ type: 'OP', value: 'C' });
+            } else if (word.length === 1 && Object.prototype.hasOwnProperty.call(state.vars, word.toUpperCase())) {
+              tokens.push({ type: 'VAR', value: word.toUpperCase() });
+            } else {
+              tokens.push({ type: 'FUNC', value: lower });
+            }
+            continue;
+          }
+          if ('+−-×*÷/^!%(),;'.includes(ch)) {
+            if (ch === '(') tokens.push({ type: 'LPAREN', value: '(' });
+            else if (ch === ')') tokens.push({ type: 'RPAREN', value: ')' });
+            else if (ch === ',' || ch === ';') tokens.push({ type: 'COMMA', value: ',' });
+            else if (ch === '!') tokens.push({ type: 'POST', value: '!' });
+            else if (ch === '%') tokens.push({ type: 'POST', value: '%' });
+            else {
+              let op = ch;
+              if (op === '−') op = '-';
+              if (op === '×') op = '*';
+              if (op === '÷') op = '/';
+              tokens.push({ type: 'OP', value: op });
+            }
+            i++;
+            continue;
+          }
+          throw new Error('Syntax Error');
+        }
+
+        // Insert implicit multiplication where appropriate
+        const out = [];
+        for (let k = 0; k < tokens.length; k++) {
+          const cur = tokens[k];
+          if (out.length > 0) {
+            const prev = out[out.length - 1];
+            const prevIsVal = prev.type === 'NUM' || prev.type === 'VAR' || prev.type === 'RPAREN' || prev.type === 'POST';
+            const curStartsVal = cur.type === 'NUM' || cur.type === 'VAR' || cur.type === 'LPAREN' || cur.type === 'FUNC';
+            if (prevIsVal && curStartsVal) {
+              out.push({ type: 'OP', value: '*' });
+            }
+          }
+          out.push(cur);
+        }
+        return out;
+      }
+
+      function evaluateExpr(rawExpr, overrideVars = null) {
+        if (!rawExpr || !rawExpr.trim()) return 0;
+
+        // Handle special calculus helpers: deriv(expr, x0) and int(expr, a, b)
+        const trimmed = rawExpr.trim();
+        if (trimmed.startsWith('deriv(') || trimmed.startsWith('int(')) {
+          return evaluateCalculus(trimmed);
+        }
+
+        const tokens = tokenize(rawExpr);
+        let pos = 0;
+
+        function peek() { return tokens[pos]; }
+        function consume() { return tokens[pos++]; }
+
+        function parseExpression() {
+          let left = parseTerm();
+          while (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const right = parseTerm();
+            left = op === '+' ? left + right : left - right;
+          }
+          return left;
+        }
+
+        function parseTerm() {
+          let left = parsePower();
+          while (peek() && peek().type === 'OP' && ['*', '/', 'mod', 'P', 'C'].includes(peek().value)) {
+            const op = consume().value;
+            const right = parsePower();
+            if (op === '*') left *= right;
+            else if (op === '/') {
+              if (right === 0) throw new Error('Math Error');
+              left /= right;
+            } else if (op === 'mod') {
+              if (right === 0) throw new Error('Math Error');
+              left = ((left % right) + right) % right;
+            } else if (op === 'P') left = nPr(left, right);
+            else if (op === 'C') left = nCr(left, right);
+          }
+          return left;
+        }
+
+        function parsePower() {
+          let base = parseUnary();
+          if (peek() && peek().type === 'OP' && peek().value === '^') {
+            consume();
+            const exp = parsePower();
+            base = Math.pow(base, exp);
+          }
+          return base;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const val = parseUnary();
+            return op === '-' ? -val : val;
+          }
+          return parsePostfix();
+        }
+
+        function parsePostfix() {
+          let val = parsePrimary();
+          while (peek() && peek().type === 'POST') {
+            const op = consume().value;
+            if (op === '!') val = factorial(val);
+            else if (op === '%') val = val / 100;
+          }
+          return val;
+        }
+
+        function parsePrimary() {
+          const t = peek();
+          if (!t) throw new Error('Syntax Error');
+
+          if (t.type === 'NUM') {
+            consume();
+            return t.value;
+          }
+          if (t.type === 'VAR') {
+            consume();
+            if (overrideVars && Object.prototype.hasOwnProperty.call(overrideVars, t.value)) {
+              return overrideVars[t.value];
+            }
+            return state.vars[t.value] || 0;
+          }
+          if (t.type === 'LPAREN') {
+            consume();
+            const val = parseExpression();
+            if (peek() && peek().type === 'RPAREN') consume();
+            return val;
+          }
+          if (t.type === 'FUNC') {
+            const fn = consume().value;
+            const args = [];
+            if (peek() && peek().type === 'LPAREN') {
+              consume();
+              if (peek() && peek().type !== 'RPAREN') {
+                args.push(parseExpression());
+                while (peek() && peek().type === 'COMMA') {
+                  consume();
+                  args.push(parseExpression());
+                }
+              }
+              if (peek() && peek().type === 'RPAREN') consume();
+            } else {
+              args.push(parseUnary());
+            }
+            return applyFunc(fn, args);
+          }
+          throw new Error('Syntax Error');
+        }
+
+        function applyFunc(fn, args) {
+          const a = args[0];
+          const b = args[1];
+          switch (fn) {
+            case 'sin': return cleanFloat(Math.sin(toRad(a)));
+            case 'cos': return cleanFloat(Math.cos(toRad(a)));
+            case 'tan': {
+              const c = Math.cos(toRad(a));
+              if (Math.abs(c) < 1e-14) throw new Error('Math Error');
+              return cleanFloat(Math.tan(toRad(a)));
+            }
+            case 'cot': {
+              const s = Math.sin(toRad(a));
+              if (Math.abs(s) < 1e-14) throw new Error('Math Error');
+              return cleanFloat(Math.cos(toRad(a)) / s);
+            }
+            case 'asin': {
+              if (a < -1 || a > 1) throw new Error('Math Error');
+              return cleanFloat(fromRad(Math.asin(a)));
+            }
+            case 'acos': {
+              if (a < -1 || a > 1) throw new Error('Math Error');
+              return cleanFloat(fromRad(Math.acos(a)));
+            }
+            case 'atan': return cleanFloat(fromRad(Math.atan(a)));
+            case 'acot': return cleanFloat(fromRad(Math.atan(1 / a)));
+            case 'sinh': return Math.sinh(a);
+            case 'cosh': return Math.cosh(a);
+            case 'tanh': return Math.tanh(a);
+            case 'sqrt': {
+              if (a < 0) throw new Error('Math Error');
+              return Math.sqrt(a);
+            }
+            case 'cbrt': return Math.cbrt(a);
+            case 'nthroot': {
+              if (args.length < 2) throw new Error('Syntax Error');
+              if (b < 0 && a % 2 === 0) throw new Error('Math Error');
+              return b < 0 ? -Math.pow(-b, 1 / a) : Math.pow(b, 1 / a);
+            }
+            case 'log':
+            case 'log10': {
+              if (args.length === 2) {
+                if (a <= 0 || a === 1 || b <= 0) throw new Error('Math Error');
+                return Math.log(b) / Math.log(a);
+              }
+              if (a <= 0) throw new Error('Math Error');
+              return Math.log10(a);
+            }
+            case 'log2': {
+              if (a <= 0) throw new Error('Math Error');
+              return Math.log2(a);
+            }
+            case 'ln': {
+              if (a <= 0) throw new Error('Math Error');
+              return Math.log(a);
+            }
+            case 'abs': return Math.abs(a);
+            case 'floor': return Math.floor(a);
+            case 'ceil': return Math.ceil(a);
+            case 'round': return Math.round(a);
+            case 'gcd': return gcd(a, b);
+            case 'lcm': return lcm(a, b);
+            case 'npr': return nPr(a, b);
+            case 'ncr': return nCr(a, b);
+            case 'ran': return Math.random();
+            case 'ranint': {
+              const lo = Math.ceil(Math.min(a, b));
+              const hi = Math.floor(Math.max(a, b));
+              return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+            }
+            case 'pol': {
+              if (args.length < 2) throw new Error('Syntax Error');
+              return Math.hypot(a, b);
+            }
+            case 'rec': {
+              if (args.length < 2) throw new Error('Syntax Error');
+              return a * Math.cos(toRad(b));
+            }
+            default:
+              throw new Error('Syntax Error');
+          }
+        }
+
+        const result = parseExpression();
+        if (pos < tokens.length) throw new Error('Syntax Error');
+        if (Number.isNaN(result)) throw new Error('Math Error');
+        return cleanFloat(result);
+      }
+
+      function splitTopArgs(str) {
+        const parts = [];
+        let depth = 0, cur = '';
+        for (let i = 0; i < str.length; i++) {
+          const c = str[i];
+          if (c === '(') depth++;
+          else if (c === ')') depth--;
+          if ((c === ',' || c === ';') && depth === 0) {
+            parts.push(cur);
+            cur = '';
+          } else {
+            cur += c;
+          }
+        }
+        if (cur) parts.push(cur);
+        return parts;
+      }
+
+      function evaluateCalculus(expr) {
+        const isDeriv = expr.startsWith('deriv(');
+        const inner = expr.slice(isDeriv ? 6 : 4, expr.endsWith(')') ? -1 : undefined);
+        const args = splitTopArgs(inner);
+        if (isDeriv) {
+          if (args.length < 2) throw new Error('用法: deriv(含X式,x0)');
+          const fx = args[0];
+          const x0 = evaluateExpr(args[1]);
+          const h = 1e-6;
+          const f1 = evaluateExpr(fx, { X: x0 + h });
+          const f2 = evaluateExpr(fx, { X: x0 - h });
+          return cleanFloat((f1 - f2) / (2 * h));
+        } else {
+          if (args.length < 3) throw new Error('用法: int(含X式,a,b)');
+          const fx = args[0];
+          const a = evaluateExpr(args[1]);
+          const b = evaluateExpr(args[2]);
+          const n = 200;
+          const h = (b - a) / n;
+          let sum = evaluateExpr(fx, { X: a }) + evaluateExpr(fx, { X: b });
+          for (let i = 1; i < n; i++) {
+            const x = a + i * h;
+            sum += (i % 2 === 0 ? 2 : 4) * evaluateExpr(fx, { X: x });
+          }
+          return cleanFloat((h / 3) * sum);
+        }
+      }
+
+      // Editing & Input
+      function insertText(str, cursorBack = 0) {
+        if (state.justEvaluated) {
+          const startsWithOp = /^[+\-−×÷^!%]/.test(str);
+          if (startsWithOp) {
+            state.expr = 'Ans';
+            state.cursor = 3;
+          } else {
+            state.expr = '';
+            state.cursor = 0;
+          }
+          state.justEvaluated = false;
+          state.resultDisplayMode = 'DEC';
+          state.engShift = 0;
+        }
+        state.expr = state.expr.slice(0, state.cursor) + str + state.expr.slice(state.cursor);
+        state.cursor += str.length - cursorBack;
+        state.historyNavIdx = -1;
+        clearModifiers();
+        render();
+      }
+
+      function clearModifiers() {
+        state.shift = false;
+        state.alpha = false;
+        state.stoMode = false;
+        state.rclMode = false;
+      }
+
+      function handleBackspace() {
+        if (state.justEvaluated) {
+          state.justEvaluated = false;
+          state.cursor = state.expr.length;
+        }
+        if (state.cursor <= 0) return;
+        // Delete whole token if right before a function name like "sin(" or "Ans"
+        const before = state.expr.slice(0, state.cursor);
+        const match = before.match(/(PreAns|Ans|nthroot\(|ranint\(|deriv\(|floor\(|round\(|asin\(|acos\(|atan\(|acot\(|sinh\(|cosh\(|tanh\(|sqrt\(|cbrt\(|ceil\(|log2\(|sin\(|cos\(|tan\(|cot\(|log\(|abs\(|gcd\(|lcm\(|int\(|ln\(|mod)$/);
+        const delLen = match ? match[0].length : 1;
+        state.expr = state.expr.slice(0, state.cursor - delLen) + state.expr.slice(state.cursor);
+        state.cursor -= delLen;
+        render();
+      }
+
+      function evaluateCurrent() {
+        if (!state.expr.trim()) return;
+        try {
+          const val = evaluateExpr(state.expr);
+          state.preAns = state.lastResult;
+          state.lastResult = val;
+          state.resultDisplayMode = 'DEC';
+          state.engShift = 0;
+          state.justEvaluated = true;
+          state.cursor = state.expr.length;
+          state.history.push({
+            expr: state.expr,
+            value: val,
+            formatted: formatNumber(val),
+            ts: Date.now()
+          });
+          if (state.history.length > 80) state.history.shift();
+          state.historyNavIdx = -1;
+          saveState();
+          render(true);
+        } catch (err) {
+          elResultDisplay.textContent = err.message || 'Syntax Error';
+          elResultDisplay.className = 'result-value error';
+          elResultTag.textContent = 'ERR';
+        }
+      }
+
+      // Variable Store / Recall
+      function handleVarKey(varName) {
+        if (state.stoMode) {
+          let val = state.lastResult;
+          if (state.expr.trim() && !state.justEvaluated) {
+            try { val = evaluateExpr(state.expr); } catch (_) {}
+          }
+          state.vars[varName] = val;
+          state.stoMode = false;
+          saveState();
+          showToast(`已存入 ${varName} = ${formatNumber(val)}`);
+          render();
+          return true;
+        }
+        if (state.rclMode) {
+          state.rclMode = false;
+          insertText(varName);
+          showToast(`${varName} = ${formatNumber(state.vars[varName])}`);
+          return true;
+        }
+        return false;
+      }
+
+      // Key Dispatch
+      function handleKey(key) {
+        playClick();
+        const isS = state.shift;
+        const isA = state.alpha;
+
+        // If STO or RCL mode is active, intercept letter keys A-F, X, Y, Z, M
+        const letterMap = {
+          neg: 'A', dms: 'B', inv: 'C', sin: 'D', cos: 'E', tan: 'F',
+          lparen: 'X', rparen: 'Y', sd: 'Z', mplus: 'M', varx: 'X'
+        };
+        if ((state.stoMode || state.rclMode) && letterMap[key]) {
+          handleVarKey(letterMap[key]);
+          return;
+        }
+
+        // ALPHA mode shortcuts
+        if (isA) {
+          switch (key) {
+            case 'neg': insertText('A'); return;
+            case 'dms': insertText('B'); return;
+            case 'inv': insertText('C'); return;
+            case 'sin': insertText('D'); return;
+            case 'cos': insertText('E'); return;
+            case 'tan': insertText('F'); return;
+            case 'lparen': insertText('X'); return;
+            case 'rparen': insertText('Y'); return;
+            case 'sd': insertText('Z'); return;
+            case 'mplus': insertText('M'); return;
+            case 'sto':
+              Object.keys(state.vars).forEach(k => state.vars[k] = 0);
+              clearModifiers();
+              saveState();
+              showToast('已清空所有变量 (A–Z, M)');
+              render();
+              return;
+            case 'frac':
+            case 'sqrt': insertText(' mod '); return;
+            case 'pow': insertText('cot('); return;
+            case 'log': insertText('acot('); return;
+            case 'eng': insertText('abs('); return;
+            case 'exp': insertText('e'); return;
+            case 'ans': insertText('PreAns'); return;
+            case 'dot': insertText('ranint(1,100)'); return;
+            case 'mul': insertText('gcd(,)', 2); return;
+            case 'div': insertText('lcm(,)', 2); return;
+            case 'add': insertText('ceil('); return;
+            case 'sub': insertText('floor('); return;
+            case '9': insertText('∞'); return;
+            case '8': openConvModal(); clearModifiers(); render(); return;
+            case '0':
+              if (navigator.clipboard && navigator.clipboard.readText) {
+                navigator.clipboard.readText().then(t => {
+                  if (t) insertText(t.trim());
+                }).catch(() => showToast('浏览器限制剪贴板读取'));
+              } else {
+                showToast('请长按或用键盘粘贴');
+              }
+              clearModifiers();
+              render();
+              return;
+          }
+          clearModifiers();
+          render();
+          return;
+        }
+
+        // SHIFT mode shortcuts
+        if (isS) {
+          switch (key) {
+            case 'ac':
+              state.expr = '';
+              state.cursor = 0;
+              state.history = [];
+              state.lastResult = 0;
+              state.preAns = 0;
+              state.justEvaluated = false;
+              clearModifiers();
+              saveState();
+              showToast('已清除全部记录');
+              render();
+              return;
+            case 'sqrt': insertText('cbrt('); return;
+            case 'sq': insertText('^3'); return;
+            case 'pow': insertText('nthroot(,)', 2); return;
+            case 'log': insertText('10^'); return;
+            case 'ln': insertText('e^'); return;
+            case 'neg': insertText('log2('); return;
+            case 'dms':
+              state.resultDisplayMode = state.resultDisplayMode === 'FACT' ? 'DEC' : 'FACT';
+              clearModifiers();
+              render();
+              return;
+            case 'inv': insertText('!'); return;
+            case 'sin': insertText('asin('); return;
+            case 'cos': insertText('acos('); return;
+            case 'tan': insertText('atan('); return;
+            case 'sto':
+              state.shift = false;
+              state.rclMode = true;
+              showToast('按 A–F / X / Y / Z / M 读取变量');
+              render();
+              return;
+            case 'eng':
+              state.resultDisplayMode = 'ENG';
+              state.engShift -= 1;
+              clearModifiers();
+              render();
+              return;
+            case 'lparen': insertText('abs('); return;
+            case 'rparen': insertText(','); return;
+            case 'sd':
+              state.resultDisplayMode = state.resultDisplayMode === 'MIXED' ? 'DEC' : 'MIXED';
+              clearModifiers();
+              render();
+              return;
+            case 'mplus': {
+              let v = state.lastResult;
+              if (state.expr.trim() && !state.justEvaluated) {
+                try { v = evaluateExpr(state.expr); } catch (_) {}
+              }
+              state.vars.M = cleanFloat((state.vars.M || 0) - v);
+              clearModifiers();
+              saveState();
+              showToast(`M − ${formatNumber(v)} → M = ${formatNumber(state.vars.M)}`);
+              render();
+              return;
+            }
+            case 'exp': insertText('π'); return;
+            case 'ans': insertText('%'); return;
+            case 'dot': insertText('ran()'); return;
+            case '0':
+              copyText(formatNumber(state.lastResult));
+              clearModifiers();
+              render();
+              return;
+            case '1': insertText('sinh('); return;
+            case '2': insertText('cosh('); return;
+            case '3': insertText('tanh('); return;
+            case '4': insertText('floor('); return;
+            case '5': insertText('ceil('); return;
+            case '6': openOptnModal(); clearModifiers(); render(); return;
+            case '7': openConstModal(); clearModifiers(); render(); return;
+            case '8': openConvModal(); clearModifiers(); render(); return;
+            case '9': insertText('round('); return;
+            case 'mul': insertText('P'); return;
+            case 'div': insertText('C'); return;
+            case 'add': insertText('pol(,)', 2); return;
+            case 'sub': insertText('rec(,)', 2); return;
+            case 'eq': openHistoryModal(); clearModifiers(); render(); return;
+            case 'integral': insertText('deriv(,)', 2); return;
+            case 'calc': solveCurrentX(); clearModifiers(); return;
+            case 'frac': insertText(' mod '); return;
+          }
+          clearModifiers();
+          render();
+          return;
+        }
+
+        // Normal Key Mode
+        switch (key) {
+          case '0': case '1': case '2': case '3': case '4':
+          case '5': case '6': case '7': case '8': case '9':
+            insertText(key); break;
+          case 'dot': insertText('.'); break;
+          case 'add': insertText('+'); break;
+          case 'sub': insertText('−'); break;
+          case 'mul': insertText('×'); break;
+          case 'div': insertText('÷'); break;
+          case 'lparen': insertText('('); break;
+          case 'rparen': insertText(')'); break;
+          case 'exp': insertText('×10^'); break;
+          case 'ans': insertText('Ans'); break;
+          case 'frac': insertText('÷'); break;
+          case 'sqrt': insertText('√('); break;
+          case 'sq': insertText('^2'); break;
+          case 'pow': insertText('^'); break;
+          case 'log': insertText('log('); break;
+          case 'ln': insertText('ln('); break;
+          case 'neg': insertText('−'); break;
+          case 'inv': insertText('^(−1)'); break;
+          case 'sin': insertText('sin('); break;
+          case 'cos': insertText('cos('); break;
+          case 'tan': insertText('tan('); break;
+          case 'varx': insertText('X'); break;
+          case 'integral': insertText('int(,,)', 3); break;
+          case 'calc': openCalcXModal(); break;
+          case 'dms':
+            state.resultDisplayMode = state.resultDisplayMode === 'DMS' ? 'DEC' : 'DMS';
+            render();
+            break;
+          case 'eng':
+            if (state.resultDisplayMode !== 'ENG') {
+              state.resultDisplayMode = 'ENG';
+              state.engShift = 0;
+            } else {
+              state.engShift += 1;
+            }
+            render();
+            break;
+          case 'sd':
+            state.resultDisplayMode = state.resultDisplayMode === 'FRAC' ? 'DEC' : 'FRAC';
+            render();
+            break;
+          case 'sto':
+            state.stoMode = !state.stoMode;
+            state.rclMode = false;
+            if (state.stoMode) showToast('按 A–F / X / Y / Z / M 存入变量');
+            render();
+            break;
+          case 'mplus': {
+            let v = state.lastResult;
+            if (state.expr.trim() && !state.justEvaluated) {
+              try { v = evaluateExpr(state.expr); } catch (_) {}
+            }
+            state.vars.M = cleanFloat((state.vars.M || 0) + v);
+            saveState();
+            showToast(`M + ${formatNumber(v)} → M = ${formatNumber(state.vars.M)}`);
+            render();
+            break;
+          }
+          case 'ac':
+            state.expr = '';
+            state.cursor = 0;
+            state.justEvaluated = false;
+            state.resultDisplayMode = 'DEC';
+            state.engShift = 0;
+            clearModifiers();
+            render();
+            break;
+          case 'eq':
+            evaluateCurrent();
+            break;
+        }
+      }
+
+      // Simple Numerical Solver for f(X)=0
+      function solveCurrentX() {
+        if (!state.expr.includes('X')) {
+          showToast('表达式需包含变量 X 才能求解');
+          return;
+        }
+        try {
+          let x = state.vars.X || 1;
+          const h = 1e-6;
+          for (let i = 0; i < 40; i++) {
+            const fx = evaluateExpr(state.expr, { X: x });
+            if (Math.abs(fx) < 1e-10) break;
+            const dfx = (evaluateExpr(state.expr, { X: x + h }) - evaluateExpr(state.expr, { X: x - h })) / (2 * h);
+            if (Math.abs(dfx) < 1e-12) break;
+            x = x - fx / dfx;
+          }
+          const check = evaluateExpr(state.expr, { X: x });
+          if (Math.abs(check) < 1e-5) {
+            state.vars.X = cleanFloat(x);
+            state.lastResult = cleanFloat(x);
+            state.justEvaluated = true;
+            saveState();
+            showToast(`求得 X = ${formatNumber(x)}`);
+            render();
+          } else {
+            showToast('未收敛，请先给 X 赋接近解的初值');
+          }
+        } catch (_) {
+          showToast('求解失败，请检查表达式');
+        }
+      }
+
+      // Render UI
+      function render(scrollHistory = false) {
+        // Theme
+        document.body.className = state.theme === 'classic' ? '' : `theme-${state.theme}`;
+
+        // Status flags
+        elFlagShift.className = 'flag' + (state.shift ? ' active-shift' : '');
+        elFlagAlpha.className = 'flag' + (state.alpha ? ' active-alpha' : '');
+        elFlagSto.className = 'flag' + (state.stoMode ? ' active-shift' : '');
+        elFlagRcl.className = 'flag' + (state.rclMode ? ' active-alpha' : '');
+        elFlagMem.className = 'flag' + (state.vars.M !== 0 ? ' active-mem' : '');
+
+        elKeyShift.classList.toggle('is-active', state.shift);
+        elKeyAlpha.classList.toggle('is-active', state.alpha);
+
+        elStatusAngle.textContent = state.angleUnit;
+        elBtnAngle.textContent = state.angleUnit;
+        elStatusFormat.textContent = state.displayFormat === 'FIX' ? `FIX-${state.fixDigits}` : (state.displayFormat === 'SCI' ? 'SCI' : 'NORM-11');
+        elBtnFormat.textContent = state.displayFormat === 'FIX' ? 'FIX' : (state.displayFormat === 'SCI' ? 'SCI' : 'NRM');
+
+        // Sound icon
+        elSoundIcon.innerHTML = state.sound
+          ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+          : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+
+        // History list
+        elHistoryList.innerHTML = '';
+        state.history.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'history-item';
+          row.innerHTML = `
+            <div class="history-expr-row">
+              <span class="history-expr"></span>
+              <span class="row-dots" data-idx="${idx}" data-copy="expr" title="点击填入表达式">⋮</span>
+            </div>
+            <div class="history-res-row">
+              <span class="row-dots" data-idx="${idx}" data-copy="val" title="点击复制结果">⋮</span>
+              <span class="history-res"></span>
+            </div>
+          `;
+          row.querySelector('.history-expr').textContent = item.expr;
+          row.querySelector('.history-res').textContent = item.formatted;
+          row.addEventListener('click', (e) => {
+            const dots = e.target.closest('.row-dots');
+            if (dots) {
+              const mode = dots.dataset.copy;
+              if (mode === 'val') {
+                copyText(item.formatted);
+              } else {
+                state.expr = item.expr;
+                state.cursor = item.expr.length;
+                state.justEvaluated = false;
+                render();
+              }
+              return;
+            }
+            state.expr = item.expr;
+            state.cursor = item.expr.length;
+            state.justEvaluated = false;
+            render();
+          });
+          elHistoryList.appendChild(row);
+        });
+        if (scrollHistory) {
+          elHistoryList.scrollTop = elHistoryList.scrollHeight;
+        }
+
+        // Current expression with cursor
+        const leftPart = state.expr.slice(0, state.cursor);
+        const rightPart = state.expr.slice(state.cursor);
+        elExprDisplay.innerHTML = '';
+        const spanL = document.createElement('span');
+        spanL.textContent = leftPart;
+        const caret = document.createElement('span');
+        caret.className = 'cursor-caret';
+        const spanR = document.createElement('span');
+        spanR.textContent = rightPart;
+        elExprDisplay.appendChild(spanL);
+        if (!state.justEvaluated) elExprDisplay.appendChild(caret);
+        elExprDisplay.appendChild(spanR);
+        elExprDisplay.scrollLeft = elExprDisplay.scrollWidth;
+
+        // Result / Live preview
+        const tagMap = { FRAC: 'FRAC', MIXED: 'a b/c', DMS: 'DMS', ENG: 'ENG', FACT: 'FACT', DEC: '' };
+        elResultTag.textContent = tagMap[state.resultDisplayMode] || '';
+
+        if (state.justEvaluated) {
+          elResultDisplay.textContent = formatNumber(state.lastResult);
+          elResultDisplay.className = 'result-value';
+        } else if (!state.expr.trim()) {
+          elResultDisplay.textContent = formatNumber(state.lastResult);
+          elResultDisplay.className = 'result-value preview';
+        } else {
+          try {
+            const previewVal = evaluateExpr(state.expr);
+            elResultDisplay.textContent = formatNumber(previewVal);
+            elResultDisplay.className = 'result-value preview';
+          } catch (_) {
+            elResultDisplay.textContent = '···';
+            elResultDisplay.className = 'result-value preview';
+          }
+        }
+      }
+
+      // Modals
+      function openModal(title, builderFn) {
+        elModalTitle.textContent = title;
+        elModalBody.innerHTML = '';
+        builderFn(elModalBody);
+        elModalBackdrop.classList.add('open');
+      }
+
+      function closeModal() {
+        elModalBackdrop.classList.remove('open');
+      }
+
+      function openModeModal() {
+        openModal('设置 · MODE', (body) => {
+          const sec1 = document.createElement('div');
+          sec1.innerHTML = '<div class="sheet-sub" style="margin-bottom:6px">角度单位</div>';
+          const g1 = document.createElement('div');
+          g1.className = 'option-grid cols-3';
+          ['DEG', 'RAD', 'GRAD'].forEach(u => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn' + (state.angleUnit === u ? ' selected' : '');
+            b.innerHTML = `<span>${u}</span><span class="sheet-sub">${u === 'DEG' ? '角度制' : u === 'RAD' ? '弧度制' : '百分度'}</span>`;
+            b.addEventListener('click', () => { state.angleUnit = u; saveState(); render(); closeModal(); });
+            g1.appendChild(b);
+          });
+          sec1.appendChild(g1);
+          body.appendChild(sec1);
+
+          const sec2 = document.createElement('div');
+          sec2.innerHTML = '<div class="sheet-sub" style="margin:6px 0">数字显示格式</div>';
+          const g2 = document.createElement('div');
+          g2.className = 'option-grid cols-3';
+          [
+            { k: 'NORM', t: 'NORM', s: '常规精度' },
+            { k: 'FIX', t: 'FIX (4)', s: '固定小数' },
+            { k: 'SCI', t: 'SCI', s: '科学计数' }
+          ].forEach(f => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn' + (state.displayFormat === f.k ? ' selected' : '');
+            b.innerHTML = `<span>${f.t}</span><span class="sheet-sub">${f.s}</span>`;
+            b.addEventListener('click', () => { state.displayFormat = f.k; saveState(); render(); closeModal(); });
+            g2.appendChild(b);
+          });
+          sec2.appendChild(g2);
+          body.appendChild(sec2);
+
+          const sec3 = document.createElement('div');
+          sec3.innerHTML = '<div class="sheet-sub" style="margin:6px 0">LCD 屏幕配色</div>';
+          const g3 = document.createElement('div');
+          g3.className = 'option-grid cols-3';
+          [
+            { k: 'classic', t: '经典绿屏', s: 'Casio 风格' },
+            { k: 'light', t: '素雅白屏', s: '高对比日间' },
+            { k: 'dark', t: '深色护眼', s: '夜间模式' }
+          ].forEach(th => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn' + (state.theme === th.k ? ' selected' : '');
+            b.innerHTML = `<span>${th.t}</span><span class="sheet-sub">${th.s}</span>`;
+            b.addEventListener('click', () => { state.theme = th.k; saveState(); render(); closeModal(); });
+            g3.appendChild(b);
+          });
+          sec3.appendChild(g3);
+          body.appendChild(sec3);
+        });
+      }
+
+      function openOptnModal() {
+        openModal('常用数学函数 · OPTN', (body) => {
+          const grid = document.createElement('div');
+          grid.className = 'option-grid';
+          const items = [
+            { label: '绝对值 Abs', ins: 'abs(', sub: 'abs(x)' },
+            { label: '任意底对数 Logₐ(b)', ins: 'log(,)', back: 2, sub: 'log(底,真数)' },
+            { label: '定积分 ∫dx', ins: 'int(,,)', back: 3, sub: 'int(含X式,a,b)' },
+            { label: '数值求导 d/dx', ins: 'deriv(,)', back: 2, sub: 'deriv(含X式,x₀)' },
+            { label: '最大公约数 GCD', ins: 'gcd(,)', back: 2, sub: 'gcd(a,b)' },
+            { label: '最小公倍数 LCM', ins: 'lcm(,)', back: 2, sub: 'lcm(a,b)' },
+            { label: '排列 nPr', ins: 'P', sub: 'n P r' },
+            { label: '组合 nCr', ins: 'C', sub: 'n C r' },
+            { label: '随机数 Ran#', ins: 'ran()', sub: '0 ~ 1' },
+            { label: '随机整数 RanInt', ins: 'ranint(1,100)', sub: 'ranint(a,b)' }
+          ];
+          items.forEach(it => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn';
+            b.innerHTML = `<span>${it.label}</span><span class="sheet-sub">${it.sub}</span>`;
+            b.addEventListener('click', () => { insertText(it.ins, it.back || 0); closeModal(); });
+            grid.appendChild(b);
+          });
+          body.appendChild(grid);
+        });
+      }
+
+      function openConstModal() {
+        openModal('科学常数 · CONST', (body) => {
+          const grid = document.createElement('div');
+          grid.className = 'option-grid';
+          const consts = [
+            { name: '圆周率 π', val: 'π', sub: '3.14159265359' },
+            { name: '自然常数 e', val: 'e', sub: '2.71828182846' },
+            { name: '黄金比例 φ', val: '1.61803398875', sub: '(1+√5)/2' },
+            { name: '重力加速度 g', val: '9.80665', sub: 'm/s²' },
+            { name: '真空光速 c', val: '299792458', sub: 'm/s' },
+            { name: '普朗克常数 h', val: '6.62607015E-34', sub: 'J·s' },
+            { name: '阿伏伽德罗 Nₐ', val: '6.02214076E23', sub: 'mol⁻¹' },
+            { name: '气体常数 R', val: '8.314462618', sub: 'J/(mol·K)' }
+          ];
+          consts.forEach(c => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn';
+            b.innerHTML = `<span>${c.name}</span><span class="sheet-sub">${c.sub}</span>`;
+            b.addEventListener('click', () => { insertText(c.val); closeModal(); });
+            grid.appendChild(b);
+          });
+          body.appendChild(grid);
+        });
+      }
+
+      function openConvModal() {
+        openModal('常用单位换算 · CONV (作用于当前结果)', (body) => {
+          const cur = state.lastResult;
+          const grid = document.createElement('div');
+          grid.className = 'option-grid';
+          const convs = [
+            { name: '英寸 → 厘米', expr: `${cur}×2.54`, sub: 'in → cm' },
+            { name: '厘米 → 英寸', expr: `${cur}÷2.54`, sub: 'cm → in' },
+            { name: '英里 → 公里', expr: `${cur}×1.609344`, sub: 'mi → km' },
+            { name: '公里 → 英里', expr: `${cur}÷1.609344`, sub: 'km → mi' },
+            { name: '磅 → 千克', expr: `${cur}×0.45359237`, sub: 'lb → kg' },
+            { name: '千克 → 磅', expr: `${cur}÷0.45359237`, sub: 'kg → lb' },
+            { name: '°C → °F', expr: `${cur}×9÷5+32`, sub: '摄氏 → 华氏' },
+            { name: '°F → °C', expr: `(${cur}−32)×5÷9`, sub: '华氏 → 摄氏' }
+          ];
+          convs.forEach(c => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn';
+            b.innerHTML = `<span>${c.name}</span><span class="sheet-sub">${c.sub}</span>`;
+            b.addEventListener('click', () => {
+              state.expr = c.expr;
+              state.cursor = c.expr.length;
+              state.justEvaluated = false;
+              closeModal();
+              evaluateCurrent();
+            });
+            grid.appendChild(b);
+          });
+          body.appendChild(grid);
+        });
+      }
+
+      function openVarsModal() {
+        openModal('存储变量 · MEMORY', (body) => {
+          const grid = document.createElement('div');
+          grid.className = 'option-grid cols-3';
+          Object.keys(state.vars).forEach(k => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn';
+            b.innerHTML = `<span>${k}</span><span class="sheet-sub">${formatNumber(state.vars[k])}</span>`;
+            b.addEventListener('click', () => { insertText(k); closeModal(); });
+            grid.appendChild(b);
+          });
+          body.appendChild(grid);
+
+          const clearBtn = document.createElement('button');
+          clearBtn.className = 'sheet-btn';
+          clearBtn.style.alignItems = 'center';
+          clearBtn.style.marginTop = '4px';
+          clearBtn.textContent = '清空全部变量';
+          clearBtn.addEventListener('click', () => {
+            Object.keys(state.vars).forEach(k => state.vars[k] = 0);
+            saveState();
+            render();
+            closeModal();
+            showToast('变量已全部清零');
+          });
+          body.appendChild(clearBtn);
+        });
+      }
+
+      function openCalcXModal() {
+        openModal('代入 X 计算 · CALC', (body) => {
+          const info = document.createElement('div');
+          info.className = 'sheet-sub';
+          info.textContent = `当前 X = ${formatNumber(state.vars.X)}。输入新的 X 值后可代入含 X 的表达式求值：`;
+          body.appendChild(info);
+
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.step = 'any';
+          inp.value = state.vars.X;
+          inp.style.cssText = 'width:100%;padding:10px;border-radius:10px;border:1px solid #4c5563;background:#171b20;color:#fff;font-size:16px;';
+          body.appendChild(inp);
+
+          const btn = document.createElement('button');
+          btn.className = 'sheet-btn selected';
+          btn.style.alignItems = 'center';
+          btn.textContent = '确认 X 并计算当前表达式';
+          btn.addEventListener('click', () => {
+            const v = Number(inp.value);
+            if (!Number.isNaN(v)) {
+              state.vars.X = v;
+              saveState();
+              closeModal();
+              if (state.expr.trim()) evaluateCurrent();
+              else showToast(`已设 X = ${v}`);
+            }
+          });
+          body.appendChild(btn);
+        });
+      }
+
+      function openHistoryModal() {
+        openModal(`计算历史 (${state.history.length})`, (body) => {
+          if (state.history.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'sheet-sub';
+            empty.style.padding = '12px 0';
+            empty.textContent = '暂无计算记录';
+            body.appendChild(empty);
+            return;
+          }
+          const clr = document.createElement('button');
+          clr.className = 'sheet-btn';
+          clr.style.alignItems = 'center';
+          clr.textContent = '清空所有历史记录';
+          clr.addEventListener('click', () => {
+            state.history = [];
+            saveState();
+            render();
+            closeModal();
+            showToast('已清空历史');
+          });
+          body.appendChild(clr);
+
+          [...state.history].reverse().forEach(item => {
+            const b = document.createElement('button');
+            b.className = 'sheet-btn';
+            b.innerHTML = `<span style="font-family:monospace">${item.expr}</span><span class="sheet-sub">= ${item.formatted}</span>`;
+            b.addEventListener('click', () => {
+              state.expr = item.expr;
+              state.cursor = item.expr.length;
+              state.justEvaluated = false;
+              render();
+              closeModal();
+            });
+            body.appendChild(b);
+          });
+        });
+      }
+
+      // Event Listeners
+      document.querySelectorAll('[data-key]').forEach(btn => {
+        btn.addEventListener('click', () => handleKey(btn.dataset.key));
+      });
+
+      document.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playClick();
+          const act = btn.dataset.action;
+          if (act === 'shift') {
+            state.shift = !state.shift;
+            if (state.shift) state.alpha = false;
+            render();
+          } else if (act === 'alpha') {
+            state.alpha = !state.alpha;
+            if (state.alpha) state.shift = false;
+            render();
+          } else if (act === 'backspace') {
+            handleBackspace();
+          } else if (act === 'eval') {
+            evaluateCurrent();
+          } else if (act === 'nav-left') {
+            state.justEvaluated = false;
+            if (state.cursor > 0) state.cursor--;
+            render();
+          } else if (act === 'nav-right') {
+            state.justEvaluated = false;
+            if (state.cursor < state.expr.length) state.cursor++;
+            render();
+          } else if (act === 'nav-up') {
+            if (state.history.length === 0) return;
+            if (state.historyNavIdx === -1) state.historyNavIdx = state.history.length - 1;
+            else if (state.historyNavIdx > 0) state.historyNavIdx--;
+            state.expr = state.history[state.historyNavIdx].expr;
+            state.cursor = state.expr.length;
+            state.justEvaluated = false;
+            render();
+          } else if (act === 'nav-down') {
+            if (state.history.length === 0 || state.historyNavIdx === -1) return;
+            if (state.historyNavIdx < state.history.length - 1) {
+              state.historyNavIdx++;
+              state.expr = state.history[state.historyNavIdx].expr;
+            } else {
+              state.historyNavIdx = -1;
+              state.expr = '';
+            }
+            state.cursor = state.expr.length;
+            state.justEvaluated = false;
+            render();
+          } else if (act === 'open-mode') {
+            openModeModal();
+          } else if (act === 'open-optn') {
+            openOptnModal();
+          } else if (act === 'open-conv') {
+            openConvModal();
+          }
+        });
+      });
+
+      document.getElementById('btnHistoryDrawer').addEventListener('click', () => { playClick(); openHistoryModal(); });
+      document.getElementById('btnCopyResult').addEventListener('click', () => { playClick(); copyText(formatNumber(state.lastResult)); });
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        playClick();
+        const order = ['classic', 'light', 'dark'];
+        state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+        saveState();
+        render();
+        showToast(state.theme === 'classic' ? '经典绿屏' : state.theme === 'light' ? '素雅白屏' : '深色护眼');
+      });
+      document.getElementById('btnSound').addEventListener('click', () => {
+        state.sound = !state.sound;
+        playClick();
+        saveState();
+        render();
+        showToast(state.sound ? '按键音已开启' : '按键音已静音');
+      });
+      document.getElementById('btnFormat').addEventListener('click', () => {
+        playClick();
+        const order = ['NORM', 'FIX', 'SCI'];
+        state.displayFormat = order[(order.indexOf(state.displayFormat) + 1) % order.length];
+        saveState();
+        render();
+      });
+      document.getElementById('btnVars').addEventListener('click', () => { playClick(); openVarsModal(); });
+      document.getElementById('btnAngle').addEventListener('click', () => {
+        playClick();
+        const order = ['DEG', 'RAD', 'GRAD'];
+        state.angleUnit = order[(order.indexOf(state.angleUnit) + 1) % order.length];
+        saveState();
+        render();
+      });
+
+      document.getElementById('modalClose').addEventListener('click', closeModal);
+      elModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === elModalBackdrop) closeModal();
+      });
+
+      // Physical Keyboard Support
+      window.addEventListener('keydown', (e) => {
+        if (elModalBackdrop.classList.contains('open')) {
+          if (e.key === 'Escape') closeModal();
+          return;
+        }
+        if (e.key >= '0' && e.key <= '9') { handleKey(e.key); e.preventDefault(); }
+        else if (e.key === '.') { handleKey('dot'); e.preventDefault(); }
+        else if (e.key === '+') { handleKey('add'); e.preventDefault(); }
+        else if (e.key === '-') { handleKey('sub'); e.preventDefault(); }
+        else if (e.key === '*') { handleKey('mul'); e.preventDefault(); }
+        else if (e.key === '/') { handleKey('div'); e.preventDefault(); }
+        else if (e.key === '^') { handleKey('pow'); e.preventDefault(); }
+        else if (e.key === '(') { handleKey('lparen'); e.preventDefault(); }
+        else if (e.key === ')') { handleKey('rparen'); e.preventDefault(); }
+        else if (e.key === 'Enter' || e.key === '=') { evaluateCurrent(); e.preventDefault(); }
+        else if (e.key === 'Backspace') { handleBackspace(); e.preventDefault(); }
+        else if (e.key === 'Escape') { handleKey('ac'); e.preventDefault(); }
+        else if (e.key === 'ArrowLeft') { if (state.cursor > 0) { state.cursor--; state.justEvaluated = false; render(); } }
+        else if (e.key === 'ArrowRight') { if (state.cursor < state.expr.length) { state.cursor++; state.justEvaluated = false; render(); } }
+      });
+
+      // Initialize
+      loadState();
+      render(true);
+    })();
+  </script>
+</body>
+</html>
